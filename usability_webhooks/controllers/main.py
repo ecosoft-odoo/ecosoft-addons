@@ -35,9 +35,10 @@ class WebhookController(http.Controller):
             # Not success, rollback all data (if config in system parameter)
             if not res.get("is_success") and rollback_state_failed:
                 request.env.cr.rollback()
-        except Exception:
+        except Exception as e:
             res = {
                 "is_success": False,
+                "error": str(e),
                 "messages": traceback.format_exc(),
             }
             state = "failed"
