@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 18.0\n"
+"Project-Id-Version: Odoo Server 15.0\n"
 "Report-Msgid-Bugs-To: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -16,8 +16,9 @@ msgstr ""
 #. module: usability_api_connector
 #: model_terms:ir.ui.view,arch_db:usability_api_connector.api_config_form_view
 msgid ""
-"<span class=\"oe_inline text-danger\" invisible=\"not disable_ssl\">Warning:"
-" SSL verification disabled. For development use only.</span>"
+"<span class=\"oe_inline text-danger\" attrs=\"{'invisible': [('disable_ssl',"
+" '=', False)]}\">Warning: SSL verification disabled. For development use "
+"only.</span>"
 msgstr ""
 
 #. module: usability_api_connector
@@ -37,10 +38,10 @@ msgid "API Exports"
 msgstr ""
 
 #. module: usability_api_connector
-#. odoo-python
 #: code:addons/usability_api_connector/models/common_base_api.py:0
 #: model:ir.model.fields,field_description:usability_api_connector.field_api_config__api_log_ids
 #: model:ir.model.fields,field_description:usability_api_connector.field_common_base_api__api_log_ids
+#, python-format
 msgid "API Logs"
 msgstr ""
 
@@ -64,6 +65,18 @@ msgstr ""
 #. module: usability_api_connector
 #: model:ir.model.fields,field_description:usability_api_connector.field_api_config__api_type
 msgid "API Type"
+msgstr ""
+
+#. module: usability_api_connector
+#: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
+msgid "API call successful."
+msgstr ""
+
+#. module: usability_api_connector
+#: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
+msgid "API config not found for code: %s"
 msgstr ""
 
 #. module: usability_api_connector
@@ -113,8 +126,9 @@ msgid "Authentication"
 msgstr ""
 
 #. module: usability_api_connector
-#. odoo-python
 #: code:addons/usability_api_connector/models/common_base_api.py:0
+#: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
 msgid "Authentication failed: Invalid database, username or password."
 msgstr ""
 
@@ -147,6 +161,12 @@ msgstr ""
 #. module: usability_api_connector
 #: model:ir.model,name:usability_api_connector.model_common_base_api
 msgid "Common Base API"
+msgstr ""
+
+#. module: usability_api_connector
+#: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
+msgid "Connection error: %s"
 msgstr ""
 
 #. module: usability_api_connector
@@ -213,12 +233,9 @@ msgid ""
 msgstr ""
 
 #. module: usability_api_connector
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_move__api_status__draft
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_payment__api_status__draft
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_config__api_status__draft
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_connector_log__state__draft
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__common_base_api__api_status__draft
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__etax_service_mixin__api_status__draft
 msgid "Draft"
 msgstr ""
 
@@ -276,17 +293,11 @@ msgid "External REST"
 msgstr ""
 
 #. module: usability_api_connector
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_move__api_status__failed
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_move__callback_status__failed
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_payment__api_status__failed
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_payment__callback_status__failed
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_config__api_status__failed
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_config__callback_status__failed
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_connector_log__state__failed
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__common_base_api__api_status__failed
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__common_base_api__callback_status__failed
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__etax_service_mixin__api_status__failed
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__etax_service_mixin__callback_status__failed
 msgid "Failed"
 msgstr ""
 
@@ -296,8 +307,24 @@ msgid "Form Data"
 msgstr ""
 
 #. module: usability_api_connector
+#: model:ir.model.fields,field_description:usability_api_connector.field_api_connector_log__payload_display
+msgid "Formatted Payload"
+msgstr ""
+
+#. module: usability_api_connector
+#: model:ir.model.fields,field_description:usability_api_connector.field_api_connector_log__result_display
+msgid "Formatted Result"
+msgstr ""
+
+#. module: usability_api_connector
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_config__method__get
 msgid "GET"
+msgstr ""
+
+#. module: usability_api_connector
+#: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
+msgid "HTTP error: %s"
 msgstr ""
 
 #. module: usability_api_connector
@@ -312,8 +339,32 @@ msgid "ID"
 msgstr ""
 
 #. module: usability_api_connector
+#: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
+msgid ""
+"Invalid Python expression in 'JSON / Payload' field.\n"
+"\n"
+"Error: %s"
+msgstr ""
+
+#. module: usability_api_connector
+#: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
+msgid ""
+"Invalid Python expression in 'Params' field.\n"
+"\n"
+"Error: %s"
+msgstr ""
+
+#. module: usability_api_connector
 #: model_terms:ir.ui.view,arch_db:usability_api_connector.api_config_form_view
 msgid "JSON / Payload"
+msgstr ""
+
+#. module: usability_api_connector
+#: model:ir.model.fields,field_description:usability_api_connector.field_api_config____last_update
+#: model:ir.model.fields,field_description:usability_api_connector.field_api_connector_log____last_update
+msgid "Last Modified on"
 msgstr ""
 
 #. module: usability_api_connector
@@ -359,11 +410,14 @@ msgid "Name"
 msgstr ""
 
 #. module: usability_api_connector
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_move__callback_status__none
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_payment__callback_status__none
+#: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
+msgid "No valid authentication token."
+msgstr ""
+
+#. module: usability_api_connector
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_config__callback_status__none
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__common_base_api__callback_status__none
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__etax_service_mixin__callback_status__none
 msgid "None"
 msgstr ""
 
@@ -481,17 +535,17 @@ msgid "Static Token"
 msgstr ""
 
 #. module: usability_api_connector
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_move__api_status__success
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_move__callback_status__success
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_payment__api_status__success
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__account_payment__callback_status__success
+#: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
+msgid "Static token is required but not set."
+msgstr ""
+
+#. module: usability_api_connector
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_config__api_status__success
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_config__callback_status__success
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_connector_log__state__success
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__common_base_api__api_status__success
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__common_base_api__callback_status__success
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__etax_service_mixin__api_status__success
-#: model:ir.model.fields.selection,name:usability_api_connector.selection__etax_service_mixin__callback_status__success
 msgid "Success"
 msgstr ""
 
@@ -516,8 +570,8 @@ msgid "Test Result"
 msgstr ""
 
 #. module: usability_api_connector
-#. odoo-python
 #: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
 msgid "Unsupported API type: %s"
 msgstr ""
 
@@ -559,6 +613,12 @@ msgstr ""
 #: model:ir.model.fields.selection,name:usability_api_connector.selection__api_config__api_type__xmlrpc
 #: model_terms:ir.ui.view,arch_db:usability_api_connector.api_config_form_view
 msgid "XML-RPC"
+msgstr ""
+
+#. module: usability_api_connector
+#: code:addons/usability_api_connector/models/common_base_api.py:0
+#, python-format
+msgid "execute_context is not valid JSON: %s"
 msgstr ""
 
 #. module: usability_api_connector
