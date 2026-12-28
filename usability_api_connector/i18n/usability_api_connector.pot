@@ -813,12 +813,6 @@ msgid "XML-RPC"
 msgstr ""
 
 #. module: usability_api_connector
-#. odoo-python
-#: code:addons/usability_api_connector/models/common_base_api.py:0
-msgid "res_model"
-msgstr ""
-
-#. module: usability_api_connector
 #: model_terms:ir.ui.view,arch_db:usability_api_connector.api_config_form_view
 msgid "{\"Cookie\": f\"session_id={auth_token}\", \"X-Request-Id\": \"12345\"}"
 msgstr ""
