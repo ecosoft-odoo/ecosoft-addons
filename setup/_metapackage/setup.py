@@ -31,6 +31,7 @@ setuptools.setup(
         'odoo-addon-request_document_purchase_request>=15.0dev,<15.1dev',
         'odoo-addon-request_document_tier_validation>=15.0dev,<15.1dev',
         'odoo-addon-stock_account_visible_valuation>=15.0dev,<15.1dev',
+        'odoo-addon-usability_api_connector>=15.0dev,<15.1dev',
         'odoo-addon-usability_webhooks>=15.0dev,<15.1dev',
         'odoo-addon-usability_webhooks_queue_job>=15.0dev,<15.1dev',
     ],
