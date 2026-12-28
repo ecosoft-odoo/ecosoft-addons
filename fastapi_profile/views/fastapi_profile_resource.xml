@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="view_fastapi_profile_field_form" model="ir.ui.view">
+        <field name="name">fastapi.profile.field.form</field>
+        <field name="model">fastapi.profile.field</field>
+        <field name="arch" type="xml">
+            <form create="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field
+                                name="field_id"
+                                options="{'no_create': True, 'no_open': True}"
+                            />
+                            <field name="field_name" groups="base.group_no_one" />
+                            <field name="alias" />
+                            <field
+                                name="key_ids"
+                                widget="many2many_tags"
+                                options="{'no_create': True}"
+                                invisible="ttype not in ('many2one', 'many2many')"
+                                required="ttype in ('many2one', 'many2many')"
+                            />
+                        </group>
+                        <group>
+                            <field name="can_read" />
+                            <field name="can_write" />
+                            <field name="required" invisible="not can_write" />
+                            <field
+                                name="create_missing"
+                                invisible="not can_write or ttype not in ('many2one', 'many2many')"
+                            />
+                            <field name="can_search" invisible="ttype == 'one2many'" />
+                            <field name="is_key" readonly="1" invisible="not is_key" />
+                        </group>
+                    </group>
+                    <field
+                        name="child_ids"
+                        invisible="ttype not in ('one2many', 'many2one', 'many2many')"
+                    >
+                        <list editable="bottom" open_form_view="1">
+                            <field name="sequence" widget="handle" />
+                            <field
+                                name="field_id"
+                                options="{'no_create': True, 'no_open': True}"
+                            />
+                            <field name="alias" />
+                            <field
+                                name="key_ids"
+                                widget="many2many_tags"
+                                options="{'no_create': True}"
+                                invisible="ttype not in ('many2one', 'many2many')"
+                                required="ttype in ('many2one', 'many2many')"
+                            />
+                            <field name="can_read" />
+                            <field
+                                name="can_write"
+                                column_invisible="parent.ttype != 'one2many' and not parent.create_missing"
+                            />
+                            <field
+                                name="required"
+                                invisible="not can_write"
+                                column_invisible="parent.ttype != 'one2many' and not parent.create_missing"
+                            />
+                            <field name="can_search" invisible="ttype == 'one2many'" />
+                            <field
+                                name="is_key"
+                                invisible="ttype not in ('char', 'integer', 'selection', 'many2one')"
+                                column_invisible="parent.ttype != 'one2many'"
+                            />
+                        </list>
+                    </field>
+                    <p
+                        class="text-muted"
+                        invisible="ttype not in ('many2one', 'many2many')"
+                    >
+                        Optional: other fields of the related record, returned with its lookup
+                        keys, or used to search. With <em
+                    >Create if Missing</em>, the ones with
+                        <em
+                    >Write</em> are the values to create it when no record matches the
+                        lookup keys.
+                    </p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_fastapi_profile_action_form" model="ir.ui.view">
+        <field name="name">fastapi.profile.action.form</field>
+        <field name="model">fastapi.profile.action</field>
+        <field name="arch" type="xml">
+            <form create="0">
+                <sheet>
+                    <field name="model_name" invisible="1" />
+                    <group>
+                        <group>
+                            <field name="path" placeholder="confirm" />
+                            <field name="method" placeholder="button_confirm" />
+                            <field name="context" />
+                        </group>
+                        <group>
+                            <field name="return_result" />
+                            <field
+                                name="success_domain"
+                                widget="domain"
+                                options="{'model': 'model_name'}"
+                            />
+                        </group>
+                    </group>
+                    <separator string="Parameters" />
+                    <field name="param_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle" />
+                            <field name="name" />
+                            <field name="type" />
+                            <field name="required" />
+                        </list>
+                    </field>
+                    <p class="text-muted">
+                        Values the external system sends in the body of the call. The method
+                        gets them as its arguments with the same name. Else it finds them in
+                        its context, e.g.
+                        <code>self.env.context.get("payment_date")</code>.
+                    </p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_fastapi_profile_resource_form" model="ir.ui.view">
+        <field name="name">fastapi.profile.resource.form</field>
+        <field name="model">fastapi.profile.resource</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div
+                        name="button_box"
+                        class="oe_button_box"
+                        invisible="not allowed_callback_url"
+                    >
+                        <button
+                            name="action_open_automations"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="settings"
+                            string="When to Call"
+                            help="Automation rules calling the callback URLs"
+                            groups="base.group_system"
+                        />
+                        <button
+                            name="%(action_fastapi_profile_callback)d"
+                            type="action"
+                            class="oe_stat_button"
+                            icon="send"
+                            string="Callback URLs"
+                            groups="base.group_system"
+                        />
+                    </div>
+                    <field name="model_name" invisible="1" />
+                    <group>
+                        <group>
+                            <field name="endpoint_id" readonly="1" />
+                            <field
+                                name="model_id"
+                                options="{'no_create': True, 'no_open': True}"
+                            />
+                            <field name="path" placeholder="purchase-orders" />
+                        </group>
+                        <group>
+                            <field name="allow_search" />
+                            <field name="max_limit" invisible="not allow_search" />
+                            <field name="allow_create" />
+                            <field name="allow_update" />
+                            <field name="allow_attachments" />
+                            <field
+                                name="allowed_callback_url"
+                                placeholder="https://vendor-a.example.com/odoo"
+                            />
+                        </group>
+                    </group>
+                    <group string="Record Domain">
+                        <field
+                            name="domain"
+                            widget="domain"
+                            options="{'model': 'model_name'}"
+                            nolabel="1"
+                            colspan="2"
+                        />
+                    </group>
+                    <notebook>
+                        <page string="Fields" name="fields">
+                            <field name="field_ids" readonly="not model_id">
+                                <list editable="bottom" open_form_view="1">
+                                    <field name="sequence" widget="handle" />
+                                    <field
+                                        name="field_id"
+                                        options="{'no_create': True, 'no_open': True}"
+                                    />
+                                    <field name="alias" />
+                                    <field
+                                        name="key_ids"
+                                        widget="many2many_tags"
+                                        options="{'no_create': True}"
+                                        invisible="ttype not in ('many2one', 'many2many')"
+                                        required="ttype in ('many2one', 'many2many')"
+                                    />
+                                    <field name="can_read" />
+                                    <field name="can_write" />
+                                    <field name="required" invisible="not can_write" />
+                                    <field
+                                        name="can_search"
+                                        invisible="ttype == 'one2many'"
+                                    />
+                                    <field
+                                        name="is_key"
+                                        invisible="ttype not in ('char', 'integer', 'selection', 'many2one')"
+                                    />
+                                    <field
+                                        name="child_ids"
+                                        string="Lines"
+                                        widget="many2many_tags"
+                                        readonly="1"
+                                        invisible="ttype != 'one2many'"
+                                    />
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Actions" name="actions">
+                            <field name="action_ids" readonly="not model_id">
+                                <list editable="bottom" open_form_view="1">
+                                    <field name="sequence" widget="handle" />
+                                    <field name="path" placeholder="confirm" />
+                                    <field name="method" placeholder="button_confirm" />
+                                    <field name="context" />
+                                    <field name="model_name" column_invisible="True" />
+                                    <field
+                                        name="success_domain"
+                                        widget="domain"
+                                        options="{'model': 'model_name', 'in_dialog': True}"
+                                    />
+                                    <field name="return_result" optional="hide" />
+                                    <field
+                                        name="param_ids"
+                                        widget="many2many_tags"
+                                        readonly="1"
+                                    />
+                                </list>
+                            </field>
+                            <p class="text-muted">
+                                Buttons of Odoo the external system can use, e.g. to confirm a
+                                document. In developer mode, the method of a button is shown
+                                when the mouse is over it. The context is optional, e.g.
+                                <code>{'skip_backorder': True}</code>
+                                to answer a question of Odoo in advance. With a success
+                                condition, e.g. the status, the call is an error when the
+                                document does not match it after the action. Click
+                                <em>View</em> on an action for the values the external
+                                system can send with it.
+                            </p>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+</odoo>

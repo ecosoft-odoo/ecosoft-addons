@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="view_fastapi_profile_callback_list" model="ir.ui.view">
+        <field name="name">fastapi.profile.callback.list</field>
+        <field name="model">fastapi.profile.callback</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" decoration-danger="last_error">
+                <field name="res_model" column_invisible="1" />
+                <field name="endpoint_id" />
+                <field name="res_id" widget="many2one_reference" />
+                <field name="url" width="350px" />
+                <field name="last_call_date" />
+                <field name="last_error" />
+            </list>
+        </field>
+    </record>
+
+    <record id="action_fastapi_profile_callback" model="ir.actions.act_window">
+        <field name="name">Callback URLs</field>
+        <field name="res_model">fastapi.profile.callback</field>
+        <field name="view_mode">list</field>
+        <field name="domain">[("resource_id", "=", active_id)]</field>
+    </record>
+</odoo>

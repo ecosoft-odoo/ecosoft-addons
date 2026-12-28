@@ -1,0 +1,12 @@
+id,name,model_id,group_id/id,operation,domain
+access_fastapi_profile_resource_user,fastapi.profile.resource user,fastapi.profile.resource,fastapi.group_fastapi_user,r,
+access_fastapi_profile_resource_system,fastapi.profile.resource system,fastapi.profile.resource,base.group_system,crud,
+access_fastapi_profile_field_user,fastapi.profile.field user,fastapi.profile.field,fastapi.group_fastapi_user,r,
+access_fastapi_profile_field_system,fastapi.profile.field system,fastapi.profile.field,base.group_system,crud,
+access_fastapi_profile_action_user,fastapi.profile.action user,fastapi.profile.action,fastapi.group_fastapi_user,r,
+access_fastapi_profile_action_system,fastapi.profile.action system,fastapi.profile.action,base.group_system,crud,
+access_fastapi_profile_action_param_user,fastapi.profile.action.param user,fastapi.profile.action.param,fastapi.group_fastapi_user,r,
+access_fastapi_profile_action_param_system,fastapi.profile.action.param system,fastapi.profile.action.param,base.group_system,crud,
+access_fastapi_profile_lock_system,fastapi.profile.lock system,fastapi.profile.lock,base.group_system,r,
+access_fastapi_profile_callback_system,fastapi.profile.callback system,fastapi.profile.callback,base.group_system,rd,
+access_fastapi_profile_log_system,fastapi.profile.log system,fastapi.profile.log,base.group_system,rd,
