@@ -216,12 +216,32 @@ class AccountMove(models.Model):
         """
         self.ensure_one()
         currency = self.currency_id
+        lines = self._get_etax_invoice_lines()
         amounts = {}
-        for line in self._get_etax_invoice_lines():
+        for line in lines:
             line_base = currency.round(line.price_subtotal)
             line_tax = currency.round(line.price_total - line.price_subtotal)
             line_total = currency.round(line.price_total)
             amounts[line.id] = (line_base, line_tax, line_total)
+        product_lines = self.invoice_line_ids.filtered(
+            lambda line: line.display_type == "product"
+        )
+        if lines and lines == product_lines:
+            all_amounts = list(amounts.values())
+            diffs = (
+                self.amount_untaxed - sum(a[0] for a in all_amounts),
+                self.amount_tax - sum(a[1] for a in all_amounts),
+                self.amount_untaxed + self.amount_tax - sum(a[2] for a in all_amounts),
+            )
+            tolerance = len(lines) * currency.rounding
+            if all(
+                currency.compare_amounts(abs(diff), tolerance) <= 0 for diff in diffs
+            ):
+                last_id = lines[-1].id
+                amounts[last_id] = tuple(
+                    currency.round(amount + diff)
+                    for amount, diff in zip(amounts[last_id], diffs, strict=True)
+                )
         return amounts
 
     def _get_etax_line_item_information(self):
@@ -276,7 +296,8 @@ class AccountMove(models.Model):
     def _get_etax_line_total_amount(self):
         """Return the included line total after deductions and before VAT."""
         self.ensure_one()
-        line_total = sum(line.price_subtotal for line in self._get_etax_invoice_lines())
+        amounts = self._get_etax_line_amounts().values()
+        line_total = sum(base for base, _tax, _total in amounts)
         return self.currency_id.round(line_total)
 
     def _get_etax_final_amount_untaxed(self):
