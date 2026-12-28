@@ -106,6 +106,7 @@ class TestApiProfile(ApiProfileHttpCommon, HttpCase):
             {"name": "A", "type": "unknown"},
             {"name": "A", "parent": {}},
             {"name": "A", "parent": {"ref": None}},
+            {"name": "A", "parent": {"ref": ""}},  # the partners without reference
             {"name": "A", "parent": {"vat": "x"}},
             {"name": "A", "parent": 5},
             {"name": "A", "contacts": [{"tags": []}]},
@@ -272,3 +273,13 @@ class TestApiProfile(ApiProfileHttpCommon, HttpCase):
                 self.profile.log_days = log_days
                 Log._gc_logs()
                 self.assertEqual(bool(log.exists()), is_kept)
+
+    @mute_logger("odoo.http", "odoo.sql_db")
+    def test_11_constraint_of_the_database(self):
+        """The logs hold the status given to the caller"""
+        self._configure(self._get_line("name"), required=False)
+        response = self._call(body={"code": "V-001", "type": "contact"})
+        self.assertEqual(response.status_code, 400, response.text)
+        log = self._get_logs()
+        self.assertEqual(log.status_code, 400)
+        self.assertIn("res_partner_check_name", log.response)

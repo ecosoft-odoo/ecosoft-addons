@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
-    <record id="view_fastapi_profile_field_form" model="ir.ui.view">
-        <field name="name">fastapi.profile.field.form</field>
+    <record id="fastapi_profile_field_view_form" model="ir.ui.view">
+        <field name="name">fastapi.profile.field.view.form</field>
         <field name="model">fastapi.profile.field</field>
         <field name="arch" type="xml">
             <form create="0">
@@ -86,8 +86,8 @@
         </field>
     </record>
 
-    <record id="view_fastapi_profile_action_form" model="ir.ui.view">
-        <field name="name">fastapi.profile.action.form</field>
+    <record id="fastapi_profile_action_view_form" model="ir.ui.view">
+        <field name="name">fastapi.profile.action.view.form</field>
         <field name="model">fastapi.profile.action</field>
         <field name="arch" type="xml">
             <form create="0">
@@ -128,8 +128,8 @@
         </field>
     </record>
 
-    <record id="view_fastapi_profile_resource_form" model="ir.ui.view">
-        <field name="name">fastapi.profile.resource.form</field>
+    <record id="fastapi_profile_resource_view_form" model="ir.ui.view">
+        <field name="name">fastapi.profile.resource.view.form</field>
         <field name="model">fastapi.profile.resource</field>
         <field name="arch" type="xml">
             <form>
@@ -149,7 +149,7 @@
                             groups="base.group_system"
                         />
                         <button
-                            name="%(action_fastapi_profile_callback)d"
+                            name="%(fastapi_profile_callback_action)d"
                             type="action"
                             class="oe_stat_button"
                             icon="send"

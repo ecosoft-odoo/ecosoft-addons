@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
-    <record id="view_fastapi_profile_log_list" model="ir.ui.view">
-        <field name="name">fastapi.profile.log.list</field>
+    <record id="fastapi_profile_log_view_list" model="ir.ui.view">
+        <field name="name">fastapi.profile.log.view.list</field>
         <field name="model">fastapi.profile.log</field>
         <field name="arch" type="xml">
             <list create="0" edit="0">
@@ -20,8 +20,8 @@
         </field>
     </record>
 
-    <record id="view_fastapi_profile_log_form" model="ir.ui.view">
-        <field name="name">fastapi.profile.log.form</field>
+    <record id="fastapi_profile_log_view_form" model="ir.ui.view">
+        <field name="name">fastapi.profile.log.view.form</field>
         <field name="model">fastapi.profile.log</field>
         <field name="arch" type="xml">
             <form create="0" edit="0">
@@ -51,8 +51,8 @@
         </field>
     </record>
 
-    <record id="view_fastapi_profile_log_search" model="ir.ui.view">
-        <field name="name">fastapi.profile.log.search</field>
+    <record id="fastapi_profile_log_view_search" model="ir.ui.view">
+        <field name="name">fastapi.profile.log.view.search</field>
         <field name="model">fastapi.profile.log</field>
         <field name="arch" type="xml">
             <search>
@@ -86,16 +86,16 @@
         </field>
     </record>
 
-    <record id="action_fastapi_profile_log" model="ir.actions.act_window">
+    <record id="fastapi_profile_log_action" model="ir.actions.act_window">
         <field name="name">API Logs</field>
         <field name="res_model">fastapi.profile.log</field>
         <field name="view_mode">list,form</field>
     </record>
 
     <menuitem
-        id="menu_action_fastapi_profile_log"
+        id="fastapi_profile_log_menu"
         parent="fastapi.menu_fastapi_root"
-        action="action_fastapi_profile_log"
+        action="fastapi_profile_log_action"
         groups="base.group_system"
         sequence="10"
     />

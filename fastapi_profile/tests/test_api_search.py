@@ -1,6 +1,7 @@
 # Copyright 2026 Ecosoft Co., Ltd. (http://ecosoft.co.th)
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
+from odoo.fields import Command
 from odoo.tests.common import HttpCase, tagged
 
 from .common import ApiProfileHttpCommon
@@ -21,7 +22,7 @@ class TestApiSearch(ApiProfileHttpCommon, HttpCase):
                     "color": color,
                     "partner_latitude": color / 2,
                     "parent_id": cls.parent.id,
-                    "category_id": [(6, 0, cls.tag_vendor.ids)],
+                    "category_id": [Command.set(cls.tag_vendor.ids)],
                 }
                 for name, ref, color in (
                     ("API Blue", "V-001", 1),
@@ -121,21 +122,19 @@ class TestApiSearch(ApiProfileHttpCommon, HttpCase):
             [("ref", "in", ("V-001", "V-002"))], order="ref"
         )
         blue.child_ids = [
-            (0, 0, {"name": "Ann", "color": 5}),
-            (0, 0, {"name": "Bob", "color": 50}),
+            Command.create({"name": "Ann", "color": 5}),
+            Command.create({"name": "Bob", "color": 50}),
         ]
         red.child_ids = [
-            (
-                0,
-                0,
+            Command.create(
                 {
                     "name": "Ann",
                     "color": 50,
-                    "category_id": [(6, 0, self.tag_other.ids)],
-                },
+                    "category_id": [Command.set(self.tag_other.ids)],
+                }
             )
         ]
-        self._configure(self._get_line("contacts"), child_ids=[(5, 0, 0)])
+        self._configure(self._get_line("contacts"), child_ids=[Command.clear()])
         self._configure(
             self._get_line("contacts"),
             child_ids=[
@@ -206,10 +205,10 @@ class TestApiSearch(ApiProfileHttpCommon, HttpCase):
         """One of the filters with 'or.' has to match, with all the other filters"""
         blue = self.env["res.partner"].search([("ref", "=", "V-001")])
         blue.child_ids = [
-            (0, 0, {"name": "Ann", "color": 5}),
-            (0, 0, {"name": "Bob", "color": 50}),
+            Command.create({"name": "Ann", "color": 5}),
+            Command.create({"name": "Bob", "color": 50}),
         ]
-        self._configure(self._get_line("contacts"), child_ids=[(5, 0, 0)])
+        self._configure(self._get_line("contacts"), child_ids=[Command.clear()])
         self._configure(
             self._get_line("contacts"),
             child_ids=[

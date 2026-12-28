@@ -9,6 +9,7 @@
     "category": "Tools",
     "author": "Ecosoft, Odoo Community Association (OCA)",
     "website": "https://github.com/ecosoft-odoo/ecosoft-addons",
+    "maintainers": ["Saran440"],
     "depends": ["fastapi", "mail"],
     "data": [
         "security/ir.access.csv",

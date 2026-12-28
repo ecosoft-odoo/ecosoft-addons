@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
     <record id="view_server_action_form" model="ir.ui.view">
-        <field name="name">ir.actions.server.form.callback</field>
+        <field name="name">ir.actions.server.form.inherit.fastapi_profile</field>
         <field name="model">ir.actions.server</field>
         <field name="inherit_id" ref="base.view_server_action_form" />
         <field name="arch" type="xml">

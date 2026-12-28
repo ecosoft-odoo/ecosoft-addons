@@ -7,6 +7,7 @@ from ast import literal_eval
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 from odoo.models import BaseModel, get_public_method
+from odoo.tools import frozendict
 
 from ..schemas import ATTACHMENTS_PATH, ActionSpec
 from .fastapi_profile_resource import PATH_RE
@@ -155,7 +156,7 @@ class FastapiProfileAction(models.Model):
         return ActionSpec(
             path=self.path,
             method=self.method,
-            context=self._get_context(),
+            context=frozendict(self._get_context()),
             success_domain=self.success_domain or "[]",
             return_result=self.return_result,
             params=tuple(param._get_spec() for param in self.param_ids),

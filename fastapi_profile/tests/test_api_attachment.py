@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
+from odoo.fields import Command
 from odoo.tests.common import HttpCase, tagged
 from odoo.tools import mute_logger
 
@@ -26,7 +27,7 @@ class TestApiAttachment(ApiProfileHttpCommon, HttpCase):
             {
                 "name": "API Vendor A",
                 "ref": "V-001",
-                "category_id": [(6, 0, cls.tag_vendor.ids)],
+                "category_id": [Command.set(cls.tag_vendor.ids)],
             }
         )
 

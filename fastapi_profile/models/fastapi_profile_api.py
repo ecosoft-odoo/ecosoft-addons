@@ -29,7 +29,8 @@ from ..schemas import (
 class FastapiProfileApi(models.AbstractModel):
     """What the routes of an API profile do. Everything runs as the user of the
     profile: its access rights are the upper limit, the profile only narrows
-    them."""
+    them. The calls changing records return the status and the body of the answer,
+    see ``call_runner``."""
 
     _name = "fastapi.profile.api"
     _inherit = "fastapi.profile.record"
@@ -126,21 +127,19 @@ class FastapiProfileApi(models.AbstractModel):
 
     @api.model
     def _create_or_update_record(self, resource, values):
-        """Update the record with the same key, else create it. Return its values and
-        whether it is new."""
-        key_fields = [sub for sub in resource.fields if sub.is_key and sub.can_write]
-        keys = self._get_key_values(key_fields, values)
+        """Update the record with the same key, else create it"""
+        keys = self._get_new_key(resource, values)
         self._lock_key(resource, keys)
         record = self._search_by_key(resource, keys)
         if not record:
-            return self._create_record(resource, values), True
-        aliases = {field.alias for field in key_fields}
+            return self._create_record(resource, values)
+        aliases = {field.alias for field in resource.fields if field.is_key}
         self._write_record(
             resource,
             record,
             {alias: value for alias, value in values.items() if alias not in aliases},
         )
-        return self._get_result(resource, record), False
+        return status.HTTP_200_OK, self._get_result(resource, record)
 
     @api.model
     def _create_record(self, resource, values):
@@ -150,13 +149,13 @@ class FastapiProfileApi(models.AbstractModel):
             self._prepare_vals(Model, values, resource.fields, self.env.company.id)
         )
         self._set_callback_url(resource, record, values)
-        return self._get_result(resource, record)
+        return status.HTTP_201_CREATED, self._get_result(resource, record)
 
     @api.model
     def _update_record(self, resource, keys, values):
         record = self._find_record(resource, keys)
         self._write_record(resource, record, values)
-        return self._get_result(resource, record)
+        return status.HTTP_200_OK, self._get_result(resource, record)
 
     @api.model
     def _write_record(self, resource, record, values):
@@ -196,6 +195,8 @@ class FastapiProfileApi(models.AbstractModel):
         commands = []
         if mode == "replace":
             commands = [Command.delete(line_id) for line_id in lines.ids]
+        if mode != "delete":
+            self._prefetch_related(lines, change["records"], field.children, company_id)
         seen = set()
         for values in change["records"]:
             line = lines.browse()
@@ -312,6 +313,7 @@ class FastapiProfileApi(models.AbstractModel):
 
     @api.model
     def _run_action(self, resource, keys, action, values):
+        [action] = [item for item in resource.actions if item.path == action]
         values = {
             param.name: self._to_odoo_value(param, values[param.alias])
             for param in action.params
@@ -352,8 +354,9 @@ class FastapiProfileApi(models.AbstractModel):
             )
         if action.return_result:
             self.env.flush_all()
-            return {"result": json.loads(json.dumps(result, default=self._dump_value))}
-        return self._get_result(resource, record)
+            result = json.loads(json.dumps(result, default=self._dump_value))
+            return status.HTTP_200_OK, {"result": result}
+        return status.HTTP_200_OK, self._get_result(resource, record)
 
     @api.model
     def _dump_value(self, value):
@@ -427,14 +430,21 @@ class FastapiProfileApi(models.AbstractModel):
         return keys
 
     @api.model
+    def _get_new_key(self, resource, values):
+        """Key of the record a call creates, if any: a part of a key is not a key"""
+        key_fields = [sub for sub in resource.fields if sub.is_key and sub.can_write]
+        if any(values.get(sub.alias) is None for sub in key_fields):
+            return {}
+        return self._get_key_values(key_fields, values)
+
+    @api.model
     def _check_duplicate(self, resource, values):
         """Refuse a second record with the same key, e.g. when the caller got no
         answer and sends its call again. Records out of the domain count too: the
         first one may have been confirmed since."""
-        key_fields = [sub for sub in resource.fields if sub.is_key and sub.can_write]
-        if not key_fields or any(values.get(sub.alias) is None for sub in key_fields):
-            return  # a part of a key is not a key
-        keys = self._get_key_values(key_fields, values)
+        keys = self._get_new_key(resource, values)
+        if not keys:
+            return
         self._lock_key(resource, keys)
         domain = self._get_filter_domain(get_key_filters(resource.fields), keys)
         Model = self.env[resource.model].with_context(active_test=False)

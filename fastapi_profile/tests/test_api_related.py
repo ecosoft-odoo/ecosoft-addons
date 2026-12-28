@@ -24,7 +24,7 @@ class TestApiRelated(ApiProfileHttpCommon, HttpCase):
                 "name": "API Vendor A",
                 "ref": "V-001",
                 "parent_id": cls.parent.id,
-                "category_id": [(6, 0, cls.tag_vendor.ids)],
+                "category_id": [Command.set(cls.tag_vendor.ids)],
             }
         )
 
@@ -271,3 +271,38 @@ class TestApiRelated(ApiProfileHttpCommon, HttpCase):
                     [("name", "=", "API Vendor B")], limit=1, order="id desc"
                 )
                 self.assertEqual(vendor.company_id, expected)
+
+    def test_08_lines_searched_at_once(self):
+        """One query for the related records of all the lines"""
+        Tag = self.env["res.partner.category"]
+        tags = Tag.create([{"name": f"API Tag {index}"} for index in range(5)])
+        same_name = Tag.create([{"name": "API Same Name"}] * 2)
+        spec = self.resource._get_spec()
+
+        def get_tags(names):
+            """Tags of the contacts, one name for each contact"""
+            self.env["fastapi.profile.record"]._get_related_cache().clear()
+            contacts = [{"name": name, "tags": [{"name": name}]} for name in names]
+            vals = self.env["fastapi.profile.record"]._prepare_vals(
+                self.env["res.partner"],
+                {"contacts": contacts},
+                spec.fields,
+                self.env.company.id,
+            )
+            return [line["category_id"] for _command, _id, line in vals["child_ids"]]
+
+        names = tags.mapped("name")
+        get_tags(names)  # warm the caches of Odoo
+        with self.assertQueryCount(1):
+            result = get_tags([*names, names[0]])
+        self.assertEqual(result, [[Command.set(tag.ids)] for tag in (*tags, tags[0])])
+        for name, message in (
+            (same_name[0].name, "matched more than 1 record"),
+            ("API Unknown", "found no match"),
+        ):
+            for other_names in (names, []):
+                with (
+                    self.subTest(name=name, other_names=other_names),
+                    self.assertRaisesRegex(ValidationError, message),
+                ):
+                    get_tags([*other_names, name])

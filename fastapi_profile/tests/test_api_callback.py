@@ -7,73 +7,26 @@ from unittest.mock import patch
 import requests
 
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.fields import Command
 from odoo.tests import Form
 from odoo.tests.common import HttpCase, new_test_user, tagged
 from odoo.tools import mute_logger
 
 from ..models.fastapi_profile_callback import get_allowed_url
-from .common import ApiProfileHttpCommon
+from .common import ALLOWED_URL, URL, ApiProfileCallbackCommon, ApiProfileHttpCommon
 
-ALLOWED_URL = "https://caller.example.com/odoo"
-URL = f"{ALLOWED_URL}/vendors/1?token=abc"
 LOGGER = "odoo.addons.fastapi_profile.models.fastapi_profile_callback"
 
 
 @tagged("post_install", "-at_install")
-class TestApiCallback(ApiProfileHttpCommon, HttpCase):
+class TestApiCallback(ApiProfileCallbackCommon, ApiProfileHttpCommon, HttpCase):
     """Address given by the caller, called by the webhook action of Odoo"""
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        IrFields = cls.env["ir.model.fields"]
-        cls.webhook = cls.env["ir.actions.server"].create(
-            {
-                "name": "Call the caller",
-                "model_id": cls.env["ir.model"]._get_id("res.partner"),
-                "state": "webhook",
-                "webhook_to_callback": True,
-                "webhook_field_ids": [
-                    Command.set(IrFields._get("res.partner", "ref").ids)
-                ],
-            }
-        )
-        cls.vendor = cls.env["res.partner"].create(
-            {
-                "name": "API Vendor A",
-                "ref": "V-001",
-                "category_id": [Command.set(cls.tag_vendor.ids)],
-            }
-        )
-
-    @classmethod
-    def _get_resource_vals(cls):
-        return {**super()._get_resource_vals(), "allowed_callback_url": ALLOWED_URL}
-
-    def _get_callback(self, record=None):
-        record = record or self.vendor
-        return self.env["fastapi.profile.callback"].search(
-            [("res_model", "=", record._name), ("res_id", "=", record.id)]
-        )
-
-    def _set_url(self, url, resource=None, record=None):
-        spec = (resource or self.resource)._get_spec()
-        record = record or self.vendor
-        self.env["fastapi.profile.callback"]._set_url(spec, record, url)
 
     def _run_webhook(self, status=200, headers=None, records=None, **kwargs):
         """Calls sent once the transaction is saved"""
-        answer = requests.Response()
-        answer.status_code = status
-        answer.headers.update(headers or {})
-        records = records or self.vendor
-        action = self.webhook.with_context(
-            active_model="res.partner", active_ids=records.ids
-        )
+        answer = self._get_answer(status, headers)
         self.env.cr.postcommit.clear()  # the routes of the profile
         with patch("requests.post", return_value=answer, **kwargs) as post:
-            action.run()
+            self._run_action(records)
             post.assert_not_called()
             self.env.cr.postcommit.run()
         self.env.invalidate_all()
@@ -219,6 +172,11 @@ class TestApiCallback(ApiProfileHttpCommon, HttpCase):
         self.resource.allowed_callback_url = "https://caller.example.com/new"
         self.assertFalse(self._run_webhook())
         self.assertIn("anymore", self._get_callback().last_error)
+        # The administrator stops the calls: this is not an error
+        self._get_callback().last_error = False
+        self.resource.allowed_callback_url = False
+        self.assertFalse(self._run_webhook())
+        self.assertFalse(self._get_callback().last_error)
 
     def test_06_url_changed_during_the_call(self):
         """The external system updates the record before it answers"""

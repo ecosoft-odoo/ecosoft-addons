@@ -167,7 +167,10 @@ class FastapiProfileField(models.Model):
                         error=error,
                     )
                 )
-            (rec.resource_id.field_ids | rec.parent_id.child_ids)._check_same_level()
+        for resource in self.resource_id:
+            resource.field_ids._check_same_level()
+        for parent in self.parent_id:
+            parent.child_ids._check_same_level()
         self.resource_id._check_callback_url()
 
     def _get_configuration_error(self):
@@ -269,6 +272,7 @@ class FastapiProfileField(models.Model):
                     label=key.field_description,
                     can_read=True,
                     can_write=self._is_key_writable(key),
+                    is_key=True,
                     selection=self._get_selection(key),
                 )
                 for key in self.key_ids.sorted("name")

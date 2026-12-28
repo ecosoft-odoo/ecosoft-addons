@@ -2,6 +2,7 @@
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
 import json
+from collections import defaultdict
 from datetime import UTC
 
 from odoo import api, models
@@ -9,7 +10,7 @@ from odoo.exceptions import ValidationError
 from odoo.fields import Command, Domain
 from odoo.tools import json_default
 
-from ..schemas import LOOKUP_TYPES
+from ..schemas import LIST_TYPES, LOOKUP_TYPES
 
 
 class FastapiProfileRecord(models.AbstractModel):
@@ -40,11 +41,13 @@ class FastapiProfileRecord(models.AbstractModel):
             company_id = vals.get("company_id", company_id)
             if field.type == "one2many":
                 Line = self.env[Model._fields[field.name].comodel_name]
+                lines = value or []
+                self._prefetch_related(Line, lines, field.children, company_id)
                 value = [
                     Command.create(
                         self._prepare_vals(Line, line, field.children, company_id)
                     )
-                    for line in value or []
+                    for line in lines
                 ]
             elif field.type == "many2many":
                 if not isinstance(value, dict):  # a list alone
@@ -65,21 +68,11 @@ class FastapiProfileRecord(models.AbstractModel):
     def _find_related(self, Model, field, items, company_id):
         """Ids of the records given by their keys, e.g. {"vat": "0105551234567"}. Each
         one must match exactly one record, within the company Odoo asks for."""
-        orm_field = Model._fields[field.name]
-        Related = self.env[orm_field.comodel_name]
-        company_domain = Domain.TRUE
-        if orm_field.check_company:
-            # Properties are checked against the current company
-            if orm_field.company_dependent:
-                company_id = self.env.company.id
-            company_domain = Domain(Related._check_company_domain(company_id))
+        Related, company_domain = self._get_related_model(Model, field, company_id)
         ids = []
         for item in items:
-            keys = [key for key in field.children if item.get(key.alias) is not None]
-            domain = Domain.AND(Domain(key.name, "=", item[key.alias]) for key in keys)
-            # An id is unique
-            if all(key.name != "id" for key in keys):
-                domain &= company_domain
+            keys = self._get_given_keys(field, item)
+            domain = self._get_related_domain(keys, item, company_domain)
             record = self._search_related(Related, domain)
             # The id of a new record is given by Odoo
             if (
@@ -99,6 +92,63 @@ class FastapiProfileRecord(models.AbstractModel):
         return list(dict.fromkeys(ids))  # given twice, linked once
 
     @api.model
+    def _get_related_model(self, Model, field, company_id):
+        """Model of the related records, and the domain of the company if any"""
+        orm_field = Model._fields[field.name]
+        Related = self.env[orm_field.comodel_name]
+        if not orm_field.check_company:
+            return Related, Domain.TRUE
+        # Properties are checked against the current company
+        if orm_field.company_dependent:
+            company_id = self.env.company.id
+        return Related, Domain(Related._check_company_domain(company_id))
+
+    @api.model
+    def _get_given_keys(self, field, item):
+        return [key for key in field.children if item.get(key.alias) is not None]
+
+    @api.model
+    def _get_related_domain(self, keys, item, company_domain, operator="="):
+        domain = Domain.AND(Domain(key.name, operator, item[key.alias]) for key in keys)
+        # An id is unique
+        if any(key.name == "id" for key in keys):
+            return domain
+        return domain & company_domain
+
+    @api.model
+    def _prefetch_related(self, Model, lines, fields, company_id):
+        """Search the records related to several lines at once, before the calls of
+        ``_find_related``. It still searches the ones given by several keys, or not
+        found here."""
+        cache = self._get_related_cache()
+        for field in fields:
+            if field.type not in LOOKUP_TYPES:
+                continue
+            given = defaultdict(set)
+            for line in lines:
+                items = line.get(field.alias) or []
+                for item in [items] if isinstance(items, dict) else items:
+                    keys = self._get_given_keys(field, item)
+                    if len(keys) == 1:
+                        given[keys[0]].add(item[keys[0].alias])
+            Related, company_domain = self._get_related_model(Model, field, company_id)
+            for key, values in given.items():
+                domain = self._get_related_domain(
+                    [key], {key.alias: list(values)}, company_domain, operator="in"
+                )
+                limit = 2 * len(values)
+                # With their fields: Odoo reads them for each new line
+                records = Related.search_fetch(domain, limit=limit)
+                if len(records) == limit:  # some may be left out
+                    continue
+                groups = records.grouped(key.name)
+                for value in values & groups.keys():
+                    domain = self._get_related_domain(
+                        [key], {key.alias: value}, company_domain
+                    )
+                    cache[Related._name, repr(domain)] = groups[value].ids
+
+    @api.model
     def _get_related_cache(self):
         """Related records already found in the call, e.g. the product of several
         lines"""
@@ -107,7 +157,7 @@ class FastapiProfileRecord(models.AbstractModel):
     @api.model
     def _search_related(self, Related, domain):
         cache = self._get_related_cache()
-        key = (Related._name, repr(domain))
+        key = Related._name, repr(domain)
         if key not in cache:
             record = Related.search(domain, limit=2)
             if not record:  # it may be created later in the call
@@ -189,7 +239,17 @@ class FastapiProfileRecord(models.AbstractModel):
         if field.type == "many2one":
             column = [[related_id] if related_id else [] for related_id in column]
         ids = {related_id for related_ids in column for related_id in related_ids}
-        related = Related.with_context(active_test=False).search([("id", "in", ids)])
+        # Lists and values that are not stored would be the ones of this context
+        names = [
+            sub.name
+            for sub in field.sub_fields
+            if sub.can_read
+            and sub.type not in LIST_TYPES
+            and Related._fields[sub.name].store
+        ]
+        related = Related.with_context(active_test=False).search_fetch(
+            [("id", "in", ids)], names
+        )
         related = related.with_env(self.env)
         values = dict(
             zip(related.ids, self._read_records(related, field.sub_fields), strict=True)

@@ -99,7 +99,7 @@ class FastapiEndpoint(models.Model):
     def get_formview_id(self, access_uid=None):
         """Links to a profile open its own form"""
         if self.app == "profile":
-            return self.env.ref("fastapi_profile.view_fastapi_profile_form").id
+            return self.env.ref("fastapi_profile.fastapi_endpoint_view_form").id
         return super().get_formview_id(access_uid=access_uid)
 
     def _sync_profile_routes(self):
@@ -129,9 +129,24 @@ class FastapiEndpoint(models.Model):
 
     def _get_fastapi_routers(self):
         if self.app == "profile":
-            resources = [resource._get_spec() for resource in self.resource_ids]
-            return [build_router(resources, self.log_calls)]
+            resources = tuple(resource._get_spec() for resource in self.resource_ids)
+            return [self._get_profile_router(resources, self.log_calls)]
         return super()._get_fastapi_routers()
+
+    @api.model
+    @api.ormcache("resources", "log_calls", cache="routing")
+    def _get_profile_router(self, resources, log_calls):
+        """Router shared by the apps of the profile, most of their time and memory:
+        OCA fastapi keeps one app per path called, and builds them again once Odoo
+        clears any cache. The key is the configuration itself: a selection may change
+        without it, e.g. the languages."""
+        return build_router(resources, log_calls, self._get_call_responses())
+
+    @api.model
+    def _get_call_responses(self):
+        """Other answers of the calls changing records, for the documentation: a
+        module overriding ``call_runner`` adds its own ones."""
+        return {}
 
     @api.model
     def _get_api_key_scope(self, endpoint_id):

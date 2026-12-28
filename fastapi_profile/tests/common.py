@@ -3,9 +3,15 @@
 
 import json
 
+import requests
+
 from odoo.fields import Command
+from odoo.tests.common import new_test_user
 
 from odoo.addons.fastapi.pools import fastapi_app_pool
+
+ALLOWED_URL = "https://caller.example.com/odoo"
+URL = f"{ALLOWED_URL}/vendors/1?token=abc"
 
 
 class ApiProfileCommon:
@@ -14,20 +20,19 @@ class ApiProfileCommon:
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.env = cls.env(context=dict(cls.env.context, tracking_disable=True))
-        cls.api_user = cls.env["res.users"].create(
-            {
-                "name": "API Vendor System",
-                "login": "api_vendor_system",
-                "group_ids": [
-                    Command.set(
-                        [
-                            cls.env.ref("base.group_user").id,
-                            cls.env.ref("base.group_partner_manager").id,
-                        ]
-                    )
-                ],
-            }
+        cls.env = cls.env(
+            context=dict(
+                cls.env.context,
+                tracking_disable=True,
+                # Same results when fastapi_profile_queue is installed
+                queue_job__no_delay=True,
+            )
+        )
+        cls.api_user = new_test_user(
+            cls.env,
+            # One per class: they can be run at the same time on a database
+            login=f"api_user_{cls.__name__.lower()}",
+            groups="base.group_user,base.group_partner_manager",
         )
         cls.tag_vendor, cls.tag_other = cls.env["res.partner.category"].create(
             [{"name": "API Vendor"}, {"name": "API Other"}]
@@ -126,9 +131,10 @@ class ApiProfileHttpCommon(ApiProfileCommon):
         key=None,
         path="/test-vendor/v1/vendors",
         method=None,
+        headers=None,
     ):
         """GET with query parameters, or POST when there is a body"""
-        headers = {"Authorization": f"Bearer {key or self.api_key}"}
+        headers = {"Authorization": f"Bearer {key or self.api_key}", **(headers or {})}
         if body is not None:
             headers["Content-Type"] = "application/json"
             body = json.dumps(body)
@@ -142,3 +148,60 @@ class ApiProfileHttpCommon(ApiProfileCommon):
         record.write(vals)
         fastapi_app_pool.invalidate(self.env)
         self.addCleanup(fastapi_app_pool.invalidate, self.env)
+
+
+class ApiProfileCallbackCommon(ApiProfileCommon):
+    """The external system can give an address for a vendor, called by the webhook
+    action of Odoo"""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        IrFields = cls.env["ir.model.fields"]
+        cls.webhook = cls.env["ir.actions.server"].create(
+            {
+                "name": "Call the caller",
+                "model_id": cls.env["ir.model"]._get_id("res.partner"),
+                "state": "webhook",
+                "webhook_to_callback": True,
+                "webhook_field_ids": [
+                    Command.set(IrFields._get("res.partner", "ref").ids)
+                ],
+            }
+        )
+        cls.vendor = cls.env["res.partner"].create(
+            {
+                "name": "API Vendor A",
+                "ref": "V-001",
+                "category_id": [Command.set(cls.tag_vendor.ids)],
+            }
+        )
+
+    @classmethod
+    def _get_resource_vals(cls):
+        return {**super()._get_resource_vals(), "allowed_callback_url": ALLOWED_URL}
+
+    def _get_callback(self, record=None):
+        record = record or self.vendor
+        return self.env["fastapi.profile.callback"].search(
+            [("res_model", "=", record._name), ("res_id", "=", record.id)]
+        )
+
+    def _set_url(self, url, resource=None, record=None):
+        spec = (resource or self.resource)._get_spec()
+        record = record or self.vendor
+        self.env["fastapi.profile.callback"]._set_url(spec, record, url)
+
+    def _run_action(self, records=None, **context):
+        """Run the webhook action, as an automation rule does"""
+        records = records or self.vendor
+        self.webhook.with_context(
+            active_model=records._name, active_ids=records.ids, **context
+        ).run()
+
+    def _get_answer(self, status=200, headers=None):
+        """Answer of the external system"""
+        answer = requests.Response()
+        answer.status_code = status
+        answer.headers.update(headers or {})
+        return answer

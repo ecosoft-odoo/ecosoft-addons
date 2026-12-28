@@ -393,6 +393,10 @@ what the action returns, as chosen in the profile. When Odoo needs more
 information from a user in a window, or when the document does not reach
 the state expected by the profile, nothing is done and the error is 400.
 
+A long action can be done in the background with
+``fastapi_profile_queue``: Odoo answers at once, and the external system
+reads the result later.
+
 Attach files
 ------------
 
@@ -445,8 +449,8 @@ values to send:
 
 - Answer at once, with a status 2xx, then do the work: Odoo waits one
   second. Redirections are not followed.
-- A call that fails is not sent again: also read the record from time to
-  time.
+- A call that fails is not sent again, unless ``fastapi_profile_queue``
+  is installed: also read the record from time to time.
 - The address must be inside the one allowed by the profile, else the
   answer is an error 400. Anyone can call your address: add your own
   secret to it, e.g. ``?token=...``, or only use the call as a signal to
@@ -512,6 +516,9 @@ Moving from ``usability_webhooks``
 | Outbound Webhook Rules           | Automation rules of Odoo, *Send        |
 |                                  | Webhook Notification*                  |
 +----------------------------------+----------------------------------------+
+| ``queue_job``, ``run_queue``     | The header ``Prefer: respond-async``,  |
+|                                  | with ``fastapi_profile_queue``         |
++----------------------------------+----------------------------------------+
 
 The model, the fields, the methods and the context are chosen in the
 profile, not by the caller. A call changes one record: the key must
@@ -522,7 +529,7 @@ Known issues / Roadmap
 ======================
 
 - A callback is called once, during one second at most, and it is not
-  signed. A module based on ``queue_job`` could wait longer and send it
+  signed. Install ``fastapi_profile_queue`` to wait longer and send it
   again.
 - *Record Domain* is not checked on the values written by the external
   system.
@@ -537,6 +544,9 @@ Known issues / Roadmap
     post-commit hooks.
   - ``fastapi``: the dispatcher does not set the default environment of
     the transaction.
+  - ``fastapi``: one app is kept for each path called, even when it does
+    not exist. The ones of a profile share their router, see
+    ``_get_profile_router``.
   - ``a2wsgi``: an exception raised right after the body of the call is
     read may be lost. Without the ones of ``ProfileRoute``, these calls
     would sometimes get an error 500.
@@ -566,6 +576,14 @@ Contributors
 
 Maintainers
 -----------
+
+.. |maintainer-Saran440| image:: https://github.com/Saran440.png?size=40px
+    :target: https://github.com/Saran440
+    :alt: Saran440
+
+Current maintainer:
+
+|maintainer-Saran440| 
 
 This module is part of the `ecosoft-odoo/ecosoft-addons <https://github.com/ecosoft-odoo/ecosoft-addons/tree/20.0/fastapi_profile>`_ project on GitHub.
 

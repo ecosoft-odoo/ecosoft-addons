@@ -4,6 +4,7 @@
 import hashlib
 
 from odoo import api, fields, models
+from odoo.tools import SQL
 
 
 class FastapiProfileLock(models.Model):
@@ -25,12 +26,14 @@ class FastapiProfileLock(models.Model):
         this one started, PostgreSQL raises a serialization failure: Odoo runs the
         call again, which then sees the new record."""
         self.env.cr.execute(
-            """
-            INSERT INTO fastapi_profile_lock (name, date)
-            VALUES (%s, now() AT TIME ZONE 'UTC')
-            ON CONFLICT (name) DO UPDATE SET date = EXCLUDED.date
-            """,
-            [hashlib.sha256(key.encode()).hexdigest()],
+            SQL(
+                """
+                INSERT INTO fastapi_profile_lock (name, date)
+                VALUES (%s, now() AT TIME ZONE 'UTC')
+                ON CONFLICT (name) DO UPDATE SET date = EXCLUDED.date
+                """,
+                hashlib.sha256(key.encode()).hexdigest(),
+            ),
             log_exceptions=False,
         )
 

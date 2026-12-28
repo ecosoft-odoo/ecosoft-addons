@@ -25,8 +25,8 @@ class TestApiProfileUpdate(ApiProfileHttpCommon, HttpCase):
                 "ref": "V-001",
                 "comment": "Before",
                 "parent_id": cls.parent.id,
-                "category_id": [(6, 0, cls.tag_vendor.ids)],
-                "child_ids": [(0, 0, {"name": "Contact 1"})],
+                "category_id": [Command.set(cls.tag_vendor.ids)],
+                "child_ids": [Command.create({"name": "Contact 1"})],
             }
         )
 

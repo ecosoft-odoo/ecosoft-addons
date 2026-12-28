@@ -31,7 +31,7 @@ class TestApiProfileConfig(ApiProfileCommon, TransactionCase):
         self.assertTrue(self.profile.registry_sync)
         self.assertFalse(self.profile.expose_doc_urls)
         self.assertFalse(self.profile.save_http_session)
-        view = self.env.ref("fastapi_profile.view_fastapi_profile_form")
+        view = self.env.ref("fastapi_profile.fastapi_endpoint_view_form")
         self.assertEqual(self.profile.get_formview_id(), view.id)
         self._add_field("country_id")
         line = self.resource.field_ids[-1]
@@ -318,3 +318,22 @@ class TestApiProfileConfig(ApiProfileCommon, TransactionCase):
             action.context = "{'date': '2026-01-01'}"
         copy = self.profile.copy({"root_path": "/test-vendor/v2"})
         self.assertEqual(copy.resource_ids.action_ids.param_ids.name, "date")
+
+    def test_10_shared_router(self):
+        """The apps of a profile have the same router until its configuration changes,
+        or what it depends on"""
+
+        def get_router():
+            # Other modules may add their own ones
+            router, *_others = self.profile._get_fastapi_routers()
+            return router
+
+        self._add_field("lang", can_write=True)
+        router = get_router()
+        self.assertIs(get_router(), router)
+        self.resource.max_limit = 10
+        self.assertIsNot(get_router(), router)
+        router = get_router()
+        Lang = self.env["res.lang"].with_context(active_test=False)
+        Lang.search([("active", "=", False)], limit=1).active = True
+        self.assertIsNot(get_router(), router)

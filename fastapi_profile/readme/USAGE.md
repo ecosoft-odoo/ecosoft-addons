@@ -137,6 +137,9 @@ returns, as chosen in the profile. When Odoo needs more information from a user
 in a window, or when the document does not reach the state expected by the profile,
 nothing is done and the error is 400.
 
+A long action can be done in the background with `fastapi_profile_queue`: Odoo answers at
+once, and the external system reads the result later.
+
 ## Attach files
 
 Create the record first, then send its files in a second call, as
@@ -183,7 +186,8 @@ The automation rules of Odoo say when, and the values to send:
 
 - Answer at once, with a status 2xx, then do the work: Odoo waits one second. Redirections
   are not followed.
-- A call that fails is not sent again: also read the record from time to time.
+- A call that fails is not sent again, unless `fastapi_profile_queue` is installed: also
+  read the record from time to time.
 - The address must be inside the one allowed by the profile, else the answer is an error
   400. Anyone can call your address: add your own secret to it, e.g. `?token=...`, or only
   use the call as a signal to read the record.
@@ -220,6 +224,7 @@ logs are deleted after the number of days given in the profile, 30 by default.
 | `auto_create` | *Create if Missing* on the field |
 | `callback_url` | `callback_url`, with *Allowed Callback URL* |
 | Outbound Webhook Rules | Automation rules of Odoo, *Send Webhook Notification* |
+| `queue_job`, `run_queue` | The header `Prefer: respond-async`, with `fastapi_profile_queue` |
 
 The model, the fields, the methods and the context are chosen in the profile, not by the
 caller. A call changes one record: the key must match only one. The conditions of a search

@@ -786,6 +786,9 @@ body.</p>
 what the action returns, as chosen in the profile. When Odoo needs more
 information from a user in a window, or when the document does not reach
 the state expected by the profile, nothing is done and the error is 400.</p>
+<p>A long action can be done in the background with
+<tt class="docutils literal">fastapi_profile_queue</tt>: Odoo answers at once, and the external system
+reads the result later.</p>
 </div>
 <div class="section" id="attach-files">
 <h2><a class="toc-backref" href="#toc-entry-8">Attach files</a></h2>
@@ -833,8 +836,8 @@ values to send:</p>
 <ul class="simple">
 <li>Answer at once, with a status 2xx, then do the work: Odoo waits one
 second. Redirections are not followed.</li>
-<li>A call that fails is not sent again: also read the record from time to
-time.</li>
+<li>A call that fails is not sent again, unless <tt class="docutils literal">fastapi_profile_queue</tt>
+is installed: also read the record from time to time.</li>
 <li>The address must be inside the one allowed by the profile, else the
 answer is an error 400. Anyone can call your address: add your own
 secret to it, e.g. <tt class="docutils literal"><span class="pre">?token=...</span></tt>, or only use the call as a signal to
@@ -933,6 +936,10 @@ Callback URL</em></td>
 <td>Automation rules of Odoo, <em>Send
 Webhook Notification</em></td>
 </tr>
+<tr><td><tt class="docutils literal">queue_job</tt>, <tt class="docutils literal">run_queue</tt></td>
+<td>The header <tt class="docutils literal">Prefer: <span class="pre">respond-async</span></tt>,
+with <tt class="docutils literal">fastapi_profile_queue</tt></td>
+</tr>
 </tbody>
 </table>
 <p>The model, the fields, the methods and the context are chosen in the
@@ -945,7 +952,7 @@ fixed condition goes in <em>Record Domain</em>.</p>
 <h1><a class="toc-backref" href="#toc-entry-12">Known issues / Roadmap</a></h1>
 <ul class="simple">
 <li>A callback is called once, during one second at most, and it is not
-signed. A module based on <tt class="docutils literal">queue_job</tt> could wait longer and send it
+signed. Install <tt class="docutils literal">fastapi_profile_queue</tt> to wait longer and send it
 again.</li>
 <li><em>Record Domain</em> is not checked on the values written by the external
 system.</li>
@@ -959,6 +966,9 @@ uses the cursor of the request, closed by Odoo 20 before the
 post-commit hooks.</li>
 <li><tt class="docutils literal">fastapi</tt>: the dispatcher does not set the default environment of
 the transaction.</li>
+<li><tt class="docutils literal">fastapi</tt>: one app is kept for each path called, even when it does
+not exist. The ones of a profile share their router, see
+<tt class="docutils literal">_get_profile_router</tt>.</li>
 <li><tt class="docutils literal">a2wsgi</tt>: an exception raised right after the body of the call is
 read may be lost. Without the ones of <tt class="docutils literal">ProfileRoute</tt>, these calls
 would sometimes get an error 500.</li>
@@ -990,6 +1000,8 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 </div>
 <div class="section" id="maintainers">
 <h2><a class="toc-backref" href="#toc-entry-17">Maintainers</a></h2>
+<p>Current maintainer:</p>
+<p><a class="reference external image-reference" href="https://github.com/Saran440"><img alt="Saran440" src="https://github.com/Saran440.png?size=40px" /></a></p>
 <p>This module is part of the <a class="reference external" href="https://github.com/ecosoft-odoo/ecosoft-addons/tree/20.0/fastapi_profile">ecosoft-odoo/ecosoft-addons</a> project on GitHub.</p>
 <p>You are welcome to contribute.</p>
 </div>

@@ -4,6 +4,7 @@
 
 The configuration is first read into plain ``ResourceSpec`` / ``FieldSpec``
 values: FastAPI apps are kept between requests, so they cannot hold records.
+They are hashable, as key of the cached router.
 """
 
 import re
@@ -566,3 +567,25 @@ def page_model(name, item_model):
         count=(int, Field(description="Number of records matching the filters")),
         items=(list[item_model], ...),
     )
+
+
+def body_model(resource, function, action=None):
+    """Body of a call changing records, None when the resource does not allow it.
+    ``function`` is the method of ``fastapi.profile.api``, ``action`` a path."""
+    name = camel(resource.path)
+    args = resource.fields, resource.allowed_callback_url
+    has_key = bool(get_key_filters(resource.fields))
+    has_new_key = any(field.is_key and field.can_write for field in resource.fields)
+    if function == "_create_record" and resource.allow_create:
+        return input_model(f"{name}Create", *args)
+    if function == "_create_or_update_record" and (
+        resource.allow_create and resource.allow_update and has_new_key
+    ):
+        return upsert_model(f"{name}Replace", *args)
+    if function == "_update_record" and resource.allow_update and has_key:
+        return update_model(f"{name}Update", *args)
+    if function == "_run_action" and has_key:
+        for item in resource.actions:
+            if item.path == action:
+                return input_model(f"{name}{camel(action)}Params", item.params)
+    return None

@@ -4,6 +4,7 @@
 
 import json
 import logging
+from collections.abc import Callable
 from functools import partial
 from typing import Annotated
 
@@ -12,17 +13,14 @@ from fastapi import (
     APIRouter,
     Depends,
     File,
-    HTTPException,
     Query,
     Request,
-    Response,
     UploadFile,
     status,
 )
 from fastapi import Body as BodyParam
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
 from werkzeug.http import parse_options_header
@@ -31,51 +29,21 @@ from odoo.api import Environment
 from odoo.exceptions import ConcurrencyError
 from odoo.tools import json_default
 
-from odoo.addons.fastapi.context import odoo_env_ctx
-from odoo.addons.fastapi.dependencies import fastapi_endpoint_id, odoo_env
 from odoo.addons.fastapi.error_handlers import convert_exception_to_status_body
 
+from .dependencies import authenticated_env, call_runner
 from .schemas import (
     ATTACHMENTS_PATH,
     ActionResult,
     AttachedFile,
+    body_model,
     camel,
     get_key_filters,
-    input_model,
     key_model,
     output_model,
     page_model,
     params_model,
-    update_model,
-    upsert_model,
 )
-
-bearer = HTTPBearer(auto_error=False, description="API key of the profile")
-
-
-def authenticated_env(
-    request: Request,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-    endpoint_id: Annotated[int, Depends(fastapi_endpoint_id)],
-    env: Annotated[Environment, Depends(odoo_env)],
-) -> Environment:
-    """Environment of the profile's user, once the API key is checked. The key
-    must be one of this profile, and belong to its current user."""
-    uid = credentials and env["res.users.apikeys"]._check_credentials(
-        scope=env["fastapi.endpoint"]._get_api_key_scope(endpoint_id),
-        key=credentials.credentials,
-    )
-    if not uid or uid != env.uid:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing or invalid API key",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    # As Odoo does for its own requests, but not the FastAPI dispatcher: lines of
-    # some models (e.g. contacts of a partner) are created by the default user
-    env.transaction.default_env = env
-    request.state.profile_id = endpoint_id
-    return env
 
 
 def get_file_name(file):
@@ -92,7 +60,7 @@ class ProfileRoute(APIRoute):
 
     def get_route_handler(self):
         handler = super().get_route_handler()
-        log_key = self.endpoint.log_key
+        log_key = getattr(self.endpoint, "log_key", None)
 
         async def profile_handler(request: Request):
             if request.method != "GET":
@@ -105,22 +73,24 @@ class ProfileRoute(APIRoute):
                 raise  # Odoo runs the request again
             except Exception as exc:
                 code, body = convert_exception_to_status_body(exc)
-                is_authenticated = hasattr(request.state, "profile_id")
-                if code < 500 and not is_authenticated:
+                profile = getattr(request.state, "profile", None)
+                if code < 500 and profile is None:
                     # e.g. invalid JSON: nothing to undo, nor to raise, see above
                     return JSONResponse(body, code, getattr(exc, "headers", None))
                 if isinstance(exc, RequestValidationError | StarletteHTTPException):
                     # Mistake of the caller: no traceback in the server log
                     exc.loglevel = logging.INFO
-                if log_key and is_authenticated:
-                    # The caller gets no detail of an unexpected error
-                    body = body if code < 500 else {"detail": repr(exc)}
+                if log_key and profile is not None:
+                    if code >= 500:
+                        # The caller gets no detail of an unexpected error
+                        body = {"detail": repr(exc)}
+                    if isinstance(exc, psycopg2.IntegrityError):
+                        # Odoo answers with a ValidationError
+                        code = status.HTTP_400_BAD_REQUEST
                     body = json.dumps(body, ensure_ascii=False, default=json_default)
                     log = await self._prepare_log(request, code, body)
                     # Written once the failed call is rolled back
-                    odoo_env_ctx.get().cr.postrollback.add(
-                        partial(log, new_cursor=True)
-                    )
+                    profile.env.cr.postrollback.add(partial(log, new_cursor=True))
                 raise
             if log_key:
                 log = await self._prepare_log(
@@ -132,6 +102,7 @@ class ProfileRoute(APIRoute):
         return profile_handler
 
     async def _prepare_log(self, request, code, body):
+        profile = request.state.profile
         model, function = self.endpoint.log_key
         route, query = request.url.path, request.url.query
         if request.method == "GET":
@@ -141,8 +112,8 @@ class ProfileRoute(APIRoute):
             if query:  # key of the record
                 route = f"{route}?{query}"
         return partial(
-            odoo_env_ctx.get()["fastapi.profile.log"]._log_call,
-            endpoint_id=request.state.profile_id,
+            profile.env["fastapi.profile.log"]._log_call,
+            endpoint_id=profile.id,
             model=model,
             function_name=function,
             route=route,
@@ -169,15 +140,16 @@ class ProfileFileRoute(ProfileRoute):
         return json.dumps(values, ensure_ascii=False)
 
 
-def build_router(resources, log_calls=True):
-    """Router with the routes of the ``ResourceSpec`` resources"""
+def build_router(resources, log_calls, call_responses):
+    """Router with the routes of the ``ResourceSpec`` resources. ``call_responses``:
+    other answers of ``call_runner``, for the documentation."""
     router = APIRouter(route_class=ProfileRoute)
     for resource in resources:
-        _add_resource_routes(router, resource, log_calls)
+        _add_resource_routes(router, resource, log_calls, call_responses)
     return router
 
 
-def _add_resource_routes(router, resource, log_calls):
+def _add_resource_routes(router, resource, log_calls, call_responses):
     """No parameter in the paths: OCA fastapi keeps one app per path called"""
     name = camel(resource.path)
     Record = output_model(name, resource.fields)
@@ -201,6 +173,10 @@ def _add_resource_routes(router, resource, log_calls):
             },
         )
 
+    def add_call_route(*args, responses, **kwargs):
+        """Route of a call changing records, see ``call_runner``"""
+        add_route(*args, responses={**responses, **call_responses}, **kwargs)
+
     if resource.allow_search:
         add_route(
             "GET",
@@ -210,35 +186,21 @@ def _add_resource_routes(router, resource, log_calls):
             "search",
             response_model=page_model(f"{name}Page", Record),
         )
-    if resource.allow_create:
-        add_route(
+    if Body := body_model(resource, "_create_record"):
+        add_call_route(
             "POST",
             path,
-            _create_endpoint(
-                resource,
-                input_model(
-                    f"{name}Create", resource.fields, resource.allowed_callback_url
-                ),
-            ),
+            _create_endpoint(resource, Body),
             "create",
             "create",
             status_code=status.HTTP_201_CREATED,
             responses={409: duplicate},
         )
-    if (
-        resource.allow_create
-        and resource.allow_update
-        and any(field.is_key and field.can_write for field in resource.fields)
-    ):
-        add_route(
+    if Body := body_model(resource, "_create_or_update_record"):
+        add_call_route(
             "PUT",
             path,
-            _create_or_update_endpoint(
-                resource,
-                upsert_model(
-                    f"{name}Replace", resource.fields, resource.allowed_callback_url
-                ),
-            ),
+            _create_or_update_endpoint(resource, Body),
             "create_update",
             "create_or_update",
             summary=f"Create or update {resource.label}",
@@ -251,11 +213,8 @@ def _add_resource_routes(router, resource, log_calls):
         return
     Key = key_model(resource)
     responses = {404: not_found, 409: several}
-    if resource.allow_update:
-        Body = update_model(
-            f"{name}Update", resource.fields, resource.allowed_callback_url
-        )
-        add_route(
+    if Body := body_model(resource, "_update_record"):
+        add_call_route(
             "PATCH",
             path,
             _update_endpoint(resource, Key, Body),
@@ -276,15 +235,11 @@ def _add_resource_routes(router, resource, log_calls):
             route_class_override=ProfileFileRoute,
         )
     for action in resource.actions:
-        add_route(
+        Body = body_model(resource, "_run_action", action.path)
+        add_call_route(
             "POST",
             f"{path}/{action.path}",
-            _action_endpoint(
-                resource,
-                Key,
-                action,
-                input_model(f"{name}{camel(action.path)}Params", action.params),
-            ),
+            _action_endpoint(resource, Key, action, Body),
             action.method,
             action.path,
             response_model=ActionResult if action.return_result else Record,
@@ -306,29 +261,17 @@ def _search_endpoint(resource):
 
 
 def _create_endpoint(resource, Body):
-    def create(
-        body: Body,
-        env: Annotated[Environment, Depends(authenticated_env)],
-    ):
+    def create(body: Body, run: Annotated[Callable, Depends(call_runner)]):
         values = body.model_dump(by_alias=True, exclude_unset=True)
-        return env["fastapi.profile.api"]._create_record(resource, values)
+        return run("_create_record", resource, values=values)
 
     return create
 
 
 def _create_or_update_endpoint(resource, Body):
-    def create_or_update(
-        body: Body,
-        response: Response,
-        env: Annotated[Environment, Depends(authenticated_env)],
-    ):
+    def create_or_update(body: Body, run: Annotated[Callable, Depends(call_runner)]):
         values = body.model_dump(by_alias=True, exclude_unset=True)
-        result, is_new = env["fastapi.profile.api"]._create_or_update_record(
-            resource, values
-        )
-        if is_new:
-            response.status_code = status.HTTP_201_CREATED
-        return result
+        return run("_create_or_update_record", resource, values=values)
 
     return create_or_update
 
@@ -337,11 +280,11 @@ def _update_endpoint(resource, Key, Body):
     def update(
         key: Annotated[Key, Query()],
         body: Body,
-        env: Annotated[Environment, Depends(authenticated_env)],
+        run: Annotated[Callable, Depends(call_runner)],
     ):
         keys = key.model_dump(by_alias=True, exclude_none=True)
         values = body.model_dump(by_alias=True, exclude_unset=True)
-        return env["fastapi.profile.api"]._update_record(resource, keys, values)
+        return run("_update_record", resource, keys=keys, values=values)
 
     return update
 
@@ -364,9 +307,9 @@ def _attach_endpoint(resource, Key):
 def _action_endpoint(resource, Key, action, Params):
     def run_action(
         key: Annotated[Key, Query()],
-        env: Annotated[Environment, Depends(authenticated_env)],
+        run: Annotated[Callable, Depends(call_runner)],
     ):
-        return run(key, env, None)
+        return call(key, run, None)
 
     # The body can be left out when it has no required value
     if any(param.required for param in action.params):
@@ -376,14 +319,16 @@ def _action_endpoint(resource, Key, action, Params):
 
     def run_action_with_params(
         key: Annotated[Key, Query()],
-        env: Annotated[Environment, Depends(authenticated_env)],
+        run: Annotated[Callable, Depends(call_runner)],
         params: Values = default,
     ):
-        return run(key, env, params)
+        return call(key, run, params)
 
-    def run(key, env, params):
+    def call(key, run, params):
         keys = key.model_dump(by_alias=True, exclude_none=True)
         values = params.model_dump(by_alias=True, exclude_none=True) if params else {}
-        return env["fastapi.profile.api"]._run_action(resource, keys, action, values)
+        return run(
+            "_run_action", resource, keys=keys, action=action.path, values=values
+        )
 
     return run_action_with_params if action.params else run_action
