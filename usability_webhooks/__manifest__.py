@@ -3,7 +3,7 @@
 
 {
     "name": "REST API for Webhook",
-    "version": "15.0.3.1.0",
+    "version": "15.0.3.2.0",
     "license": "AGPL-3",
     "category": "Tools",
     "author": "Ecosoft, Odoo Community Association (OCA)",
