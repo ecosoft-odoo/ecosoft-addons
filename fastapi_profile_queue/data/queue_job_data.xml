@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo noupdate="1">
+    <record id="queue_job_channel_call" model="queue.job.channel">
+        <field name="name">fastapi_profile_call</field>
+        <field name="parent_id" ref="queue_job.channel_root" />
+    </record>
+    <record id="queue_job_channel_callback" model="queue.job.channel">
+        <field name="name">fastapi_profile_callback</field>
+        <field name="parent_id" ref="queue_job.channel_root" />
+    </record>
+
+    <record id="queue_job_function_call" model="queue.job.function">
+        <field name="model_id" ref="fastapi_profile.model_fastapi_profile_resource" />
+        <field name="method">_call_job</field>
+        <field name="channel_id" ref="queue_job_channel_call" />
+    </record>
+    <record id="queue_job_function_callback" model="queue.job.function">
+        <field name="model_id" ref="fastapi_profile.model_fastapi_profile_callback" />
+        <field name="method">_call_job</field>
+        <field name="channel_id" ref="queue_job_channel_callback" />
+        <!-- After 1, 5 and 15 minutes, then every hour -->
+        <field name="retry_pattern" eval="{1: 60, 2: 300, 3: 900, 4: 3600}" />
+        <field name="related_action" eval="{'func_name': '_related_action_callback'}" />
+    </record>
+</odoo>
