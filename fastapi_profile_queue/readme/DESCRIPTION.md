@@ -14,7 +14,7 @@ the call. With this module, each call is a job:
 The external system can ask Odoo to do them in the background:
 
 - **An answer at once**: the call is saved, and a job does it. The external system does not
-  wait, and reads the result later.
+  wait, and reads the result later, or gets it at its callback URL.
 - **For each call**: with one header. Without it, the call is done as before.
 - **In order**: the calls about a record are done one after the other.
 - **Nothing to send again**: when Odoo refuses a call, an administrator can fix the cause

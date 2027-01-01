@@ -19,10 +19,14 @@ ones done at the same time:
 
 In *Job Queue > Queue > Job Functions*:
 
-- `<fastapi.profile.callback>._call_job`: change *Retry Pattern* to choose when a call is
-  sent again.
+- `<fastapi.profile.callback>._call_job`, and `_send_result_job` for the results: change
+  *Retry Pattern* to choose when a call is sent again.
 - `<fastapi.profile.resource>._call_job`: tick *Allow Commit* when a method used as an
   action commits its work itself, else the job fails.
+
+To send the result of the calls done in the background to the external system, tick *Send
+Job Results* in the resource of the profile, below *Allowed Callback URL*. No automation rule
+is needed.
 
 The jobs keep the values sent and received, and the managers of the job queue can read them.
 The jobs done or cancelled are deleted after 30 days, see the *Removal Interval* of both

@@ -10,16 +10,27 @@ from fastapi import HTTPException, status
 from pydantic import TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
 
-from odoo import models
+from odoo import fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import json_default
 
 from odoo.addons.fastapi.error_handlers import convert_exception_to_status_body
-from odoo.addons.fastapi_profile.schemas import body_model, key_model
+from odoo.addons.fastapi_profile.schemas import (
+    body_model,
+    get_key_filters,
+    key_model,
+)
 
 
 class FastapiProfileResource(models.Model):
     _inherit = "fastapi.profile.resource"
+
+    send_job_result = fields.Boolean(
+        string="Send Job Results",
+        help="When a call done in the background ends, successfully or not, its result "
+        "is sent to the 'callback_url' of the call, else to the one given before for "
+        "the record.",
+    )
 
     def _delay_call(self, name, function, spec, **kwargs):
         """Save a call of the external system, see ``call_runner``. Return its job."""
@@ -95,6 +106,31 @@ class FastapiProfileResource(models.Model):
                 for item in exc.errors()
             ]
             raise UserError("\n".join([error, *details])) from exc
+
+    def _find_callback(self, values, keys=None):
+        """Callback URL given before for the record of a call, if any"""
+        self.ensure_one()
+        Callback = self.env["fastapi.profile.callback"]
+        Api = self.env["fastapi.profile.api"]
+        spec = self._get_spec()
+        filters = get_key_filters(spec.fields)
+        keys = keys or Api._get_new_key(spec, values)
+        # A name that is not used anymore is not in the domain: without it, the key
+        # would match another record
+        if not keys or set(keys) - {item.param for item in filters}:
+            return Callback
+        # The call may have archived the record, or moved it out of the domain
+        Model = self.env[spec.model].with_context(active_test=False)
+        record = Model.search(Api._get_filter_domain(filters, keys), limit=2)
+        if len(record) != 1:
+            return Callback
+        return Callback.search(
+            [
+                ("resource_id", "=", self.id),
+                ("res_model", "=", record._name),
+                ("res_id", "=", record.id),
+            ]
+        )
 
     def _get_constraint_error(self, exc):
         """As Odoo does for a direct call, see ``odoo.http.retrying``"""

@@ -22,4 +22,10 @@
         <field name="retry_pattern" eval="{1: 60, 2: 300, 3: 900, 4: 3600}" />
         <field name="related_action" eval="{'func_name': '_related_action_callback'}" />
     </record>
+    <record id="queue_job_function_result" model="queue.job.function">
+        <field name="model_id" ref="fastapi_profile.model_fastapi_profile_callback" />
+        <field name="method">_send_result_job</field>
+        <field name="channel_id" ref="queue_job_channel_callback" />
+        <field name="retry_pattern" eval="{1: 60, 2: 300, 3: 900, 4: 3600}" />
+    </record>
 </odoo>

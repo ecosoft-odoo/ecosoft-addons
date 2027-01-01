@@ -15,5 +15,6 @@
         "data/queue_job_data.xml",
         "views/queue_job.xml",
         "views/fastapi_endpoint.xml",
+        "views/fastapi_profile_resource.xml",
     ],
 }

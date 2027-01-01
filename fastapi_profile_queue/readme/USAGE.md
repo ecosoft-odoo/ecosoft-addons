@@ -58,6 +58,36 @@ GET /vendor-a/v1/jobs/status?id=0b1f...
 - Searches and files are not done in the background, the header is ignored.
 - The result can be read during 30 days.
 
+### Get the result without asking for it
+
+When the profile has *Send Job Results*, Odoo sends the result once the call ends, done,
+failed or cancelled:
+
+```
+POST /vendor-a/v1/purchase-orders
+Prefer: respond-async
+```
+
+```json
+{
+  "callback_url": "https://vendor-a.example.com/odoo/results?token=...",
+  "vendor_ref": "SO-0042",
+  "vendor": {"vat": "0105551234567"}
+}
+```
+
+- The result is sent to the `callback_url` of the call. An action, or an update without
+  it, uses the one given before for the record. Nothing is sent when there is none, or when
+  the profile does not allow it.
+- The body is the one of `jobs/status`, with the same `id` as the status 202. It has no
+  `_action` nor `_model`, unlike the calls of the automation rules at the same address.
+- It is sent again until you accept it, as the other calls to the external systems. The
+  result may come before the status 202, and more than once.
+- `failed` can become `done` later, when an administrator does the call again: you get the
+  new result.
+- The `callback_url` is also the one of the record, for its next changes.
+- When nothing comes, read `jobs/status`: your system may have been down for too long.
+
 When a call fails, *Exception Information* gives the error in the job. Fix the cause in
 Odoo, then use *Requeue Job*: the external system reads the new result at the same
 address. Do not do it when newer values were sent since, the old ones would replace them.

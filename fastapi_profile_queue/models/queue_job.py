@@ -6,8 +6,10 @@ from contextlib import suppress
 
 from fastapi import HTTPException, status
 
-from odoo import api, fields, models
+from odoo import SUPERUSER_ID, api, fields, models
 
+from odoo.addons.fastapi_profile.models.fastapi_profile_callback import get_allowed_url
+from odoo.addons.fastapi_profile.schemas import CALLBACK_URL
 from odoo.addons.queue_job.exception import RetryableJobError
 from odoo.addons.queue_job.job import CANCELLED, DONE, FAILED, PENDING
 
@@ -29,6 +31,43 @@ class QueueJob(models.Model):
     )
     # The jobs with the same key run one after the other, in their order
     fastapi_key = fields.Char(readonly=True, index="btree_not_null")
+
+    def write(self, vals):
+        """Tell the external system when its call ends, whatever ends it: the job
+        runner or an administrator. Saved with the new state: both or none of them."""
+        state = vals.get("state")
+        ended = self.browse()
+        if state in FINAL_STATES:
+            ended = self.filtered(
+                lambda job: (
+                    job.state != state
+                    and job.model_name == "fastapi.profile.resource"
+                    and job.method_name == "_call_job"
+                )
+            )
+        result = super().write(vals)
+        for job in ended:
+            if job._get_callback_url():
+                job.env["fastapi.profile.callback"].with_user(
+                    SUPERUSER_ID
+                )._delay_result(job)
+        return result
+
+    def _get_callback_url(self):
+        """Address to tell the result of a call to: the one of the call, else the one
+        given before for its record. Nothing here can fail, the state of the job would
+        not be saved."""
+        self.ensure_one()
+        resource = self.records.sudo().exists()
+        allowed_url = resource.send_job_result and resource.allowed_callback_url
+        if not (allowed_url and resource.endpoint_id.active):
+            return None
+        values, keys = self.kwargs["values"], self.kwargs.get("keys")
+        if CALLBACK_URL in values:
+            url = values[CALLBACK_URL]
+        else:
+            url = resource._find_callback(values, keys).url
+        return get_allowed_url(url, allowed_url) if url else None
 
     @api.model
     def _subscribe_job_creator(self):

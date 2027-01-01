@@ -44,7 +44,8 @@ confirm a large order. The external system can ask Odoo to do them in
 the background:
 
 - **An answer at once**: the call is saved, and a job does it. The
-  external system does not wait, and reads the result later.
+  external system does not wait, and reads the result later, or gets it
+  at its callback URL.
 - **For each call**: with one header. Without it, the call is done as
   before.
 - **In order**: the calls about a record are done one after the other.
@@ -82,10 +83,15 @@ the ones done at the same time:
 
 In *Job Queue > Queue > Job Functions*:
 
-- ``<fastapi.profile.callback>._call_job``: change *Retry Pattern* to
-  choose when a call is sent again.
+- ``<fastapi.profile.callback>._call_job``, and ``_send_result_job`` for
+  the results: change *Retry Pattern* to choose when a call is sent
+  again.
 - ``<fastapi.profile.resource>._call_job``: tick *Allow Commit* when a
   method used as an action commits its work itself, else the job fails.
+
+To send the result of the calls done in the background to the external
+system, tick *Send Job Results* in the resource of the profile, below
+*Allowed Callback URL*. No automation rule is needed.
 
 The jobs keep the values sent and received, and the managers of the job
 queue can read them. The jobs done or cancelled are deleted after 30
@@ -168,6 +174,42 @@ the address of the result:
   ignored.
 - The result can be read during 30 days.
 
+Get the result without asking for it
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When the profile has *Send Job Results*, Odoo sends the result once the
+call ends, done, failed or cancelled:
+
+::
+
+   POST /vendor-a/v1/purchase-orders
+   Prefer: respond-async
+
+.. code:: json
+
+   {
+     "callback_url": "https://vendor-a.example.com/odoo/results?token=...",
+     "vendor_ref": "SO-0042",
+     "vendor": {"vat": "0105551234567"}
+   }
+
+- The result is sent to the ``callback_url`` of the call. An action, or
+  an update without it, uses the one given before for the record.
+  Nothing is sent when there is none, or when the profile does not allow
+  it.
+- The body is the one of ``jobs/status``, with the same ``id`` as the
+  status 202. It has no ``_action`` nor ``_model``, unlike the calls of
+  the automation rules at the same address.
+- It is sent again until you accept it, as the other calls to the
+  external systems. The result may come before the status 202, and more
+  than once.
+- ``failed`` can become ``done`` later, when an administrator does the
+  call again: you get the new result.
+- The ``callback_url`` is also the one of the record, for its next
+  changes.
+- When nothing comes, read ``jobs/status``: your system may have been
+  down for too long.
+
 When a call fails, *Exception Information* gives the error in the job.
 Fix the cause in Odoo, then use *Requeue Job*: the external system reads
 the new result at the same address. Do not do it when newer values were
@@ -186,9 +228,9 @@ Known issues / Roadmap
 - The calls to the external systems are not signed.
 - The job about a new record is saved right after the record, not with
   it: its ``callback_url`` is not known before.
-- The external system is not told when a call done in the background
-  ends, it has to read the result.
 - Files cannot be sent in the background.
+- When the result of a refused creation cannot be sent, the reason is
+  not shown: there is no record to save it for.
 
 Bug Tracker
 ===========

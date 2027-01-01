@@ -6,7 +6,7 @@ import json
 from odoo import SUPERUSER_ID, api, models
 
 from odoo.addons.queue_job.exception import RetryableJobError
-from odoo.addons.queue_job.job import CANCELLED, DONE
+from odoo.addons.queue_job.job import CANCELLED, DONE, PENDING
 from odoo.addons.queue_job.utils import must_run_without_delay
 
 # About one day, with the retry pattern of the job function
@@ -70,6 +70,44 @@ class FastapiProfileCallback(models.Model):
             # The error may show the URL, with a password of the external system
             raise RetryableJobError(
                 self.env._("Not accepted, see the last error of the callback URL.")
+            )
+        return self.env._("Sent.")
+
+    @api.model
+    def _delay_result(self, job):
+        """Tell the external system the result of a call done by a job"""
+        result_job = self.with_delay(
+            description=self.env._("Result of %s", job.name), max_retries=MAX_RETRIES
+        )._send_result_job(job.uuid)
+        result_job.db_record().fastapi_endpoint_id = job.fastapi_endpoint_id
+
+    @api.model
+    def _send_result_job(self, job_uuid):
+        """Send what the external system would read with the id of its call, at the
+        time of the sending: an old result never replaces a new one"""
+        job = self.env["queue.job"].search([("uuid", "=", job_uuid)])
+        url = job and job._get_callback_url()
+        if not url:
+            return self.env._("Not sent: this callback URL is not used anymore.")
+        result = job._get_fastapi_status()
+        if result.state == PENDING:
+            return self.env._("Not sent: the call is done again.")
+        resource = job.records.sudo()
+        callback = resource._find_callback(job.kwargs["values"], job.kwargs.get("keys"))
+        target = {
+            # Where the error is saved, unless the record was not created
+            "id": callback.id if callback.url == url else False,
+            "record": job.name,
+            "url": url,
+            "allowed_url": resource.allowed_callback_url,
+            "profile": job.fastapi_endpoint_id.name,
+        }
+        if self._call_target(target, result.model_dump_json()):
+            # The error may show the URL, with a password of the external system
+            raise RetryableJobError(
+                self.env._(
+                    "Not accepted, see the last error of its callback URL, if any."
+                )
             )
         return self.env._("Sent.")
 
