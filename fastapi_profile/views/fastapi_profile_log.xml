@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="fastapi_profile_log_view_list" model="ir.ui.view">
+        <field name="name">fastapi.profile.log.view.list</field>
+        <field name="model">fastapi.profile.log</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0">
+                <field name="create_date" string="Date" />
+                <field name="endpoint_id" />
+                <field name="route" />
+                <field name="function_name" />
+                <field name="model" optional="hide" />
+                <field
+                    name="status_code"
+                    widget="badge"
+                    decoration-success="status_code &lt; 400"
+                    decoration-danger="status_code &gt;= 400"
+                />
+            </list>
+        </field>
+    </record>
+
+    <record id="fastapi_profile_log_view_form" model="ir.ui.view">
+        <field name="name">fastapi.profile.log.view.form</field>
+        <field name="model">fastapi.profile.log</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="endpoint_id" />
+                            <field name="route" />
+                            <field name="function_name" />
+                        </group>
+                        <group>
+                            <field name="create_date" string="Date" />
+                            <field name="status_code" />
+                            <field name="model" />
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Request" name="request">
+                            <field name="request" />
+                        </page>
+                        <page string="Response" name="response">
+                            <field name="response" />
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="fastapi_profile_log_view_search" model="ir.ui.view">
+        <field name="name">fastapi.profile.log.view.search</field>
+        <field name="model">fastapi.profile.log</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="route" />
+                <field name="request" />
+                <field name="response" />
+                <field name="endpoint_id" />
+                <filter
+                    name="failed"
+                    string="Failed"
+                    domain="[('status_code', '>=', 400)]"
+                />
+                <separator />
+                <filter name="date" string="Date" date="create_date" />
+                <filter
+                    name="group_by_endpoint"
+                    string="API Profile"
+                    context="{'group_by': 'endpoint_id'}"
+                />
+                <filter
+                    name="group_by_function"
+                    string="Operation"
+                    context="{'group_by': 'function_name'}"
+                />
+                <filter
+                    name="group_by_status"
+                    string="Status"
+                    context="{'group_by': 'status_code'}"
+                />
+            </search>
+        </field>
+    </record>
+
+    <record id="fastapi_profile_log_action" model="ir.actions.act_window">
+        <field name="name">API Logs</field>
+        <field name="res_model">fastapi.profile.log</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="fastapi_profile_log_menu"
+        parent="fastapi.menu_fastapi_root"
+        action="fastapi_profile_log_action"
+        groups="base.group_system"
+        sequence="10"
+    />
+</odoo>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="fastapi_profile_resource_view_form" model="ir.ui.view">
+        <field name="name">fastapi.profile.resource.view.form.inherit.queue</field>
+        <field name="model">fastapi.profile.resource</field>
+        <field
+            name="inherit_id"
+            ref="fastapi_profile.fastapi_profile_resource_view_form"
+        />
+        <field name="arch" type="xml">
+            <field name="allowed_callback_url" position="after">
+                <field name="send_job_result" invisible="not allowed_callback_url" />
+            </field>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="queue_job_action" model="ir.actions.act_window">
+        <field name="name">Jobs</field>
+        <field name="res_model">queue.job</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[("fastapi_endpoint_id", "=", active_id)]</field>
+        <field name="context">{
+            "search_default_pending": 1,
+            "search_default_enqueued": 1,
+            "search_default_started": 1,
+            "search_default_failed": 1,
+        }</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No call is waiting
+            </p>
+            <p>
+                Calls from the external system, and to its callback URLs. Remove the
+                filters to see the ones already done.
+            </p>
+        </field>
+    </record>
+</odoo>

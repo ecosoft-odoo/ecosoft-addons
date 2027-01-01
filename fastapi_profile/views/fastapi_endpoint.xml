@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="fastapi_endpoint_view_list" model="ir.ui.view">
+        <field name="name">fastapi.endpoint.view.list</field>
+        <field name="model">fastapi.endpoint</field>
+        <field name="priority" eval="90" />
+        <field name="arch" type="xml">
+            <list>
+                <field name="name" />
+                <field name="root_path" />
+                <field name="user_id" />
+                <field name="resource_ids" widget="many2many_tags" />
+                <field name="company_id" groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+
+    <record id="fastapi_endpoint_view_form" model="ir.ui.view">
+        <field name="name">fastapi.endpoint.view.form</field>
+        <field name="model">fastapi.endpoint</field>
+        <field name="priority" eval="90" />
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button
+                        name="action_generate_api_key"
+                        type="object"
+                        string="Generate API Key"
+                        class="oe_highlight"
+                        invisible="not id"
+                        groups="base.group_system"
+                    />
+                    <button
+                        name="action_revoke_api_keys"
+                        type="object"
+                        string="Revoke API Keys"
+                        confirm="The external system will lose its access at once. Revoke all keys of this profile?"
+                        invisible="not api_key_count"
+                        groups="base.group_system"
+                    />
+                </header>
+                <sheet>
+                    <field name="app" invisible="1" />
+                    <widget
+                        name="web_ribbon"
+                        title="Archived"
+                        bg_color="text-bg-danger"
+                        invisible="active"
+                    />
+                    <div class="oe_button_box" name="button_box">
+                        <button
+                            name="%(fastapi_profile_log_action)d"
+                            type="action"
+                            class="oe_stat_button"
+                            icon="format_list_bulleted"
+                            string="Logs"
+                            context="{'search_default_endpoint_id': id}"
+                            groups="base.group_system"
+                        />
+                    </div>
+                    <div class="oe_title">
+                        <label for="name" />
+                        <h1>
+                            <field
+                                name="name"
+                                placeholder="e.g. Procurement System A"
+                            />
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="root_path" placeholder="/vendor-a/v1" />
+                            <field name="user_id" />
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                            />
+                        </group>
+                        <group>
+                            <field name="api_key_count" />
+                            <field name="log_calls" />
+                            <field name="log_days" invisible="not log_calls" />
+                            <field
+                                name="expose_doc_urls"
+                                string="Public Documentation"
+                                help="Anyone can read the documentation, without API key: models and field names given here become public."
+                            />
+                            <field
+                                name="docs_url"
+                                widget="url"
+                                invisible="not expose_doc_urls"
+                            />
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Resources" name="resources">
+                            <field name="resource_ids">
+                                <list editable="bottom" open_form_view="1">
+                                    <field name="sequence" widget="handle" />
+                                    <field
+                                        name="model_id"
+                                        options="{'no_create': True, 'no_open': True}"
+                                    />
+                                    <field name="path" />
+                                    <field name="allow_search" />
+                                    <field name="allow_create" />
+                                    <field name="allow_update" />
+                                    <field name="allow_attachments" />
+                                    <field
+                                        name="field_ids"
+                                        widget="many2many_tags"
+                                        readonly="1"
+                                    />
+                                    <field
+                                        name="action_ids"
+                                        widget="many2many_tags"
+                                        readonly="1"
+                                    />
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Description" name="description">
+                            <field
+                                name="description"
+                                placeholder="Shown at the top of the documentation, Markdown is supported"
+                            />
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="fastapi_endpoint_action" model="ir.actions.act_window">
+        <field name="name">API Profiles</field>
+        <field name="res_model">fastapi.endpoint</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[("app", "=", "profile")]</field>
+        <field
+            name="context"
+        >{"default_app": "profile", "default_user_id": False, "default_expose_doc_urls": False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create an API profile</p>
+            <p>
+                One profile per external system: choose the models, fields and lookup
+                keys it can use.
+            </p>
+        </field>
+    </record>
+    <record id="fastapi_endpoint_action_view_list" model="ir.actions.act_window.view">
+        <field name="sequence" eval="1" />
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="fastapi_endpoint_view_list" />
+        <field name="act_window_id" ref="fastapi_endpoint_action" />
+    </record>
+    <record id="fastapi_endpoint_action_view_form" model="ir.actions.act_window.view">
+        <field name="sequence" eval="2" />
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="fastapi_endpoint_view_form" />
+        <field name="act_window_id" ref="fastapi_endpoint_action" />
+    </record>
+
+    <menuitem
+        id="fastapi_endpoint_menu"
+        parent="fastapi.menu_fastapi_root"
+        name="API Profiles"
+        action="fastapi_endpoint_action"
+        sequence="5"
+    />
+</odoo>
